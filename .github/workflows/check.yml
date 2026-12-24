@@ -1,0 +1,16 @@
+name: Replication
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose build
+      - run: docker compose run --rm sync demo
+      - run: docker compose run --rm --entrypoint python sync -B -m unittest -v
+      - run: docker compose run --rm sync check
+      - if: failure()
+        run: docker compose logs --tail=20
