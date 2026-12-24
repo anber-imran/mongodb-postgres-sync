@@ -1,0 +1,35 @@
+services:
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes: ["source:/data/db"]
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - 'try { rs.status() } catch(e) { rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]}) }; quit(db.hello().isWritablePrimary ? 0 : 1)'
+      interval: 4s
+      retries: 30
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: demo
+    volumes: ["mirror:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 30
+  sync:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:demo@db/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+volumes:
+  source:
+  mirror:
